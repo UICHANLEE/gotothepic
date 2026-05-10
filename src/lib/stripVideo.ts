@@ -1,5 +1,6 @@
 import { SEGMENT_DURATION_MS } from '../config/capture'
 import type { CutCount } from '../config/layouts'
+import type { StripFrameId } from '../config/stripFrames'
 import {
   drawCover,
   drawPhotoMat,
@@ -51,11 +52,13 @@ export function pickVideoMimeType(): string {
 }
 
 /**
- * 컷별 8초 클립을 같은 타임라인(0~8초)에 맞춰 세로 스트립으로 동시에 그린 영상
+ * 컷별 8초 클립을 같은 타임라인(0~8초)에 맞춰 세로 스트립으로 그린 영상.
+ * 녹화 길이와 동일하게 8초짜리로 출력합니다.
  */
 export async function composeStripVideoFromBlobs(
   blobs: Blob[],
   cutCount: CutCount,
+  frame: StripFrameId,
 ): Promise<Blob | null> {
   if (blobs.length !== cutCount || cutCount < 2) return null
 
@@ -105,12 +108,12 @@ export async function composeStripVideoFromBlobs(
 
       const tick = () => {
         const elapsed = performance.now() - t0
-        drawStripBackdrop(ctx, width, height)
+        drawStripBackdrop(ctx, width, height, frame)
         for (let i = 0; i < cutCount; i++) {
           const slot = slots[i]
-          drawPhotoMat(ctx, slot)
+          drawPhotoMat(ctx, slot, frame)
           drawCover(ctx, videos[i], getPhotoAperture(slot))
-          drawSlotFinish(ctx, slot, cutCount, i)
+          drawSlotFinish(ctx, slot, cutCount, i, frame)
         }
         if (elapsed >= SEGMENT_DURATION_MS) {
           cancelAnimationFrame(raf)

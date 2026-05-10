@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -k \"vite\" \"node server/upload.mjs\"",
     "dev:web": "vite",
+    "start:upload": "node server/upload.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

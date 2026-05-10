@@ -1,4 +1,5 @@
 import type { CutCount } from '../config/layouts'
+import type { StripFrameId } from '../config/stripFrames'
 import {
   drawCover,
   drawPhotoMat,
@@ -21,6 +22,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 export async function compositeStripFromDataUrls(
   shots: string[],
   cutCount: CutCount,
+  frame: StripFrameId,
 ): Promise<Blob> {
   if (shots.length !== cutCount) {
     throw new Error(`컷 수(${cutCount})와 사진 장수(${shots.length})가 맞지 않습니다.`)
@@ -32,15 +34,15 @@ export async function compositeStripFromDataUrls(
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('캔버스를 만들 수 없습니다.')
 
-  drawStripBackdrop(ctx, width, height)
+  drawStripBackdrop(ctx, width, height, frame)
 
   const images = await Promise.all(shots.map((s) => loadImage(s)))
 
   for (let i = 0; i < cutCount; i++) {
     const r = slots[i]
-    drawPhotoMat(ctx, r)
+    drawPhotoMat(ctx, r, frame)
     drawCover(ctx, images[i], getPhotoAperture(r))
-    drawSlotFinish(ctx, r, cutCount, i)
+    drawSlotFinish(ctx, r, cutCount, i, frame)
   }
 
   return new Promise((resolve, reject) => {

@@ -7,9 +7,46 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const uploadDir = path.join(__dirname, '..', 'uploads')
+const uploadDir =
+  process.env.UPLOAD_DIR?.trim() ||
+  path.join(__dirname, '..', 'uploads')
 
 fs.mkdirSync(uploadDir, { recursive: true })
+
+const uploadTtlMs =
+  Number(process.env.UPLOAD_TTL_MS) > 0
+    ? Number(process.env.UPLOAD_TTL_MS)
+    : (Number(process.env.UPLOAD_TTL_HOURS) || 24) * 60 * 60 * 1000
+
+const cleanupIntervalMs =
+  Number(process.env.UPLOAD_CLEANUP_INTERVAL_MS) > 0
+    ? Number(process.env.UPLOAD_CLEANUP_INTERVAL_MS)
+    : 15 * 60 * 1000
+
+async function cleanupExpiredUploads() {
+  let entries
+  try {
+    entries = await fs.promises.readdir(uploadDir, { withFileTypes: true })
+  } catch (e) {
+    console.error('[upload] cleanup readdir:', e)
+    return
+  }
+  const now = Date.now()
+  for (const ent of entries) {
+    if (!ent.isFile()) continue
+    if (ent.name.startsWith('.')) continue
+    const full = path.join(uploadDir, ent.name)
+    try {
+      const st = await fs.promises.stat(full)
+      if (now - st.mtimeMs > uploadTtlMs) {
+        await fs.promises.unlink(full)
+        console.log('[upload] expired removed:', ent.name)
+      }
+    } catch {
+      /* race: 이미 삭제됨 */
+    }
+  }
+}
 
 const app = express()
 const maxVideoBytes = 180 * 1024 * 1024
@@ -84,6 +121,10 @@ app.use(
   }),
 )
 
+app.get('/healthz', (_req, res) => {
+  res.status(200).type('text/plain').send('ok')
+})
+
 app.use('/files', express.static(uploadDir, { maxAge: '1h', fallthrough: false }))
 
 /** single()/fields() 대신 any()만 쓰면 LIMIT_UNEXPECTED_FILE(필드명 중복)을 피할 수 있음 */
@@ -102,6 +143,7 @@ app.post('/upload', upload.any(), (req, res) => {
   const file = files[0]
   const url = `${publicBase}/files/${file.filename}`
   res.json({ url })
+  cleanupExpiredUploads().catch(() => {})
 })
 
 /** 호환용: 옛 클라이언트가 이 경로로 video를 보낼 수 있음 — single() 쓰지 않음 */
@@ -120,6 +162,7 @@ app.post('/upload-video', upload.any(), (req, res) => {
   }
   const url = `${publicBase}/files/${primary.filename}`
   res.json({ url })
+  cleanupExpiredUploads().catch(() => {})
 })
 
 app.use((err, _req, res, _next) => {
@@ -142,7 +185,10 @@ app.use((err, _req, res, _next) => {
 const port = Number(process.env.UPLOAD_PORT) || 3001
 app.listen(port, () => {
   console.log(`[upload] listening on http://localhost:${port}`)
+  console.log(`[upload] dir=${uploadDir} TTL≈${Math.round(uploadTtlMs / 3600000)}h`)
   console.log(
     `[upload] POST /upload | /upload-video (multer.any), PUBLIC_BASE_URL=${publicBase}`,
   )
+  cleanupExpiredUploads().catch(() => {})
+  setInterval(() => cleanupExpiredUploads().catch(() => {}), cleanupIntervalMs)
 })

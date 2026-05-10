@@ -34,6 +34,12 @@
 - **HTTPS** 또는 **localhost** — 카메라 권한은 보통 보안 컨텍스트에서만 동작합니다.  
 - QR로 **휴대폰에서 이미지 URL을 열려면** 업로드 서버가 폰이 도달 가능한 주소(LAN IP 또는 공인 도메인)여야 합니다.
 
+## 배포
+
+- **프론트:** Vercel 등 정적 호스팅 — [DEPLOY.md](./DEPLOY.md)  
+- **흐름도·환경 변수 표:** [SETUP_GUIDE.md](./SETUP_GUIDE.md)  
+- **업로드 API:** Fly.io + Docker(`Dockerfile`, `fly.toml`) 또는 자체 VPS
+
 ## 설치
 
 ```bash
@@ -48,6 +54,7 @@ npm install
 |------|------|
 | `npm run dev` | Vite 개발 서버 + 업로드 서버(`server/upload.mjs`) 동시 실행 |
 | `npm run dev:web` | Vite만 실행(QR 업로드 없이 UI만 볼 때) |
+| `npm run start:upload` | 업로드 API만 실행(Fly/Docker `CMD`와 동일 진입점) |
 | `npm run build` | TypeScript 검사 후 프로덕션 번들 + PWA 자산 생성 |
 | `npm run preview` | 빌드 결과 로컬 미리보기 |
 | `npm run lint` | ESLint |
@@ -114,7 +121,9 @@ uploads/                  # 업로드 저장(`.gitignore`, 생성됨)
 
 ## 프로덕션 배포 시 참고
 
-현재 업로드 서버는 **디스크에 파일을 쌓는 방식**이라 트래픽이 많으면 용량·보안·만료 정책을 별도로 두는 것이 좋습니다. 운영 환경에서는 **객체 스토리지(S3, R2, Vercel Blob 등) + 서명 URL** 패턴으로 바꾸는 것을 권장합니다. 프론트는 `VITE_UPLOAD_API`만 바꾸면 동일한 계약(`POST /upload` → `{ url }`)을 유지할 수 있게 맞출 수 있습니다.
+**Vercel(웹) + Fly.io(업로드)** 절차·환경 변수는 [DEPLOY.md](./DEPLOY.md), **흐름도·설정 표**는 [SETUP_GUIDE.md](./SETUP_GUIDE.md)를 보세요. 업로드 서버는 `UPLOAD_TTL_HOURS`(기본 24) 후 파일을 지웁니다.
+
+트래픽이 많으면 용량·보안·남용 방지를 위해 **객체 스토리지(S3, R2 등) + 서명 URL**로 바꾸는 것을 권장합니다. 프론트는 `VITE_UPLOAD_API`만 맞추면 동일한 계약(`POST /upload` → `{ url }`)을 유지할 수 있습니다.
 
 ---
 
@@ -130,7 +139,8 @@ uploads/                  # 업로드 저장(`.gitignore`, 생성됨)
 | **슬롯별 재촬영**(한 컷만 다시 찍기) | 미지원. **다시 찍기**는 4컷 전체 재촬영 |
 | **카운트다운·촬영 간격 설정** | 코드 상수(약 900ms 등). UI 옵션 없음 |
 | **촬영 중 포즈 가이드 끄기** | 토글 없음(항상 반투명 표시) |
-| **업로드 파일 만료·삭제·rate limit** | 개발 서버는 미구현. 운영 시 별도 정책 필요 |
+| **업로드 파일 만료·삭제** | `server/upload.mjs`: `UPLOAD_TTL_HOURS`(기본 24h) 후 자동 삭제. **배포:** [DEPLOY.md](./DEPLOY.md) |
+| **rate limit·인증** | 미구현. 공개 URL이면 남용 방지용 토큰 등을 운영에서 검토 |
 | **인쇄(프린터)** | 미구현 |
 | **계정·결제** | 미구현 |
 

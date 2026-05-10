@@ -5,6 +5,7 @@ import { PoseFrameOverlay } from './components/PoseFrameOverlay'
 import { CameraCapture } from './components/CameraCapture'
 import { SharePanel } from './components/SharePanel'
 import type { CutCount } from './config/layouts'
+import { DEFAULT_STRIP_FRAME, STRIP_FRAME_LIST, type StripFrameId } from './config/stripFrames'
 import { compositeStripFromDataUrls } from './lib/compositeStrip'
 import { composeStripVideoFromBlobs } from './lib/stripVideo'
 import { useObjectUrl } from './hooks/useObjectUrl'
@@ -21,6 +22,7 @@ function App() {
   const [sharePhotoBlob, setSharePhotoBlob] = useState<Blob | null>(null)
   const [shareVideoBlob, setShareVideoBlob] = useState<Blob | null>(null)
   const [sharePreparing, setSharePreparing] = useState(false)
+  const [stripFrame, setStripFrame] = useState<StripFrameId>(DEFAULT_STRIP_FRAME)
   const previewUrl = useObjectUrl(reviewBlob)
 
   useEffect(() => {
@@ -28,7 +30,7 @@ function App() {
     let cancelled = false
     ;(async () => {
       try {
-        const b = await compositeStripFromDataUrls(shots, cutCount)
+        const b = await compositeStripFromDataUrls(shots, cutCount, stripFrame)
         if (!cancelled) setReviewBlob(b)
       } catch {
         if (!cancelled) setReviewBlob(null)
@@ -37,7 +39,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [step, shots, cutCount])
+  }, [step, shots, cutCount, stripFrame])
 
   const requestFs = () => {
     document.documentElement.requestFullscreen?.().catch(() => {})
@@ -51,6 +53,7 @@ function App() {
     setSharePhotoBlob(null)
     setShareVideoBlob(null)
     setSharePreparing(false)
+    setStripFrame(DEFAULT_STRIP_FRAME)
   }
 
   const onSessionReady = (h: number, c: CutCount) => {
@@ -73,7 +76,7 @@ function App() {
   const onConfirmReview = async () => {
     if (!reviewBlob) return
     setSharePreparing(true)
-    const vid = await composeStripVideoFromBlobs(videoSegments, cutCount).catch(
+    const vid = await composeStripVideoFromBlobs(videoSegments, cutCount, stripFrame).catch(
       () => null,
     )
     setSharePhotoBlob(reviewBlob)
@@ -149,6 +152,31 @@ function App() {
             {previewUrl ? (
               <img src={previewUrl} alt="네컷 미리보기" className="review__img" />
             ) : null}
+            <fieldset className="review__frames" aria-labelledby="frame-label">
+              <legend id="frame-label" className="review__framesLabel">
+                프레임 스타일
+              </legend>
+              <div className="review__frameGrid">
+                {STRIP_FRAME_LIST.map((f) => {
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={
+                        stripFrame === f.id
+                          ? 'review__frameBtn review__frameBtn--on'
+                          : 'review__frameBtn'
+                      }
+                      onClick={() => setStripFrame(f.id)}
+                      disabled={sharePreparing}
+                    >
+                      <span className="review__frameName">{f.label}</span>
+                      <span className="review__frameHint">{f.description}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
             <div className="app__row">
               <button
                 type="button"

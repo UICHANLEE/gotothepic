@@ -1,0 +1,27 @@
+# Fly.io 업로드 서버 — 앱 이름은 `fly launch` 시 본인 것으로 바꾸거나 생성 후 맞추세요.
+app = "fourcut-upload"
+primary_region = "nrt"
+
+[build]
+
+[env]
+  UPLOAD_PORT = "3001"
+  UPLOAD_DIR = "/data/uploads"
+  UPLOAD_TTL_HOURS = "24"
+
+[http_service]
+  internal_port = 3001
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[[mounts]]
+  source = "upload_data"
+  destination = "/data/uploads"
